@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your Christmas gift</title>
+<meta name="claude:search" content="The gift page of an interactive Christmas tree. A wrapped 3D gift box unties its gold ribbon, lifts its lid and unfolds in golden light, then reveals a voucher for one of three random prizes: 10 coffee vouchers, a Christmas ornament, or a book and a bookmark, with a holiday message below.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Mulish:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f4f8fb;--soft:#c3cad0;--gold:#ffd9a3;--paper:#fbf6ec;--print:#2a2119}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 Mulish,"Avenir Next",system-ui,sans-serif;overflow-x:clip}
+a,button{color:inherit;font:600 16px/1 Mulish,system-ui,sans-serif}
+:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.tools{position:fixed;z-index:3;inset:auto 0 0;display:flex;justify-content:space-between;gap:12px;padding:20px max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));pointer-events:none}
+.tools>*{pointer-events:auto;min-height:46px;display:inline-flex;align-items:center;padding:0 20px;border-radius:23px;border:1px solid #ffffff2e;background:rgba(14,18,22,.6);text-decoration:none;cursor:pointer;transition:border-color .25s,color .25s}
+.tools>*:hover{border-color:var(--gold)}
+#music[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#status{position:fixed;z-index:2;inset:auto 0 88px;text-align:center;margin:0;color:var(--soft);transition:opacity .8s;pointer-events:none}
+.gone{opacity:0;visibility:hidden}
+</style>
+<canvas id="view" aria-hidden="true"></canvas>
+<p id="status" role="status">Your gift is on its way</p>
+
+<style>
+main{position:relative;z-index:1;min-height:100%;display:grid;justify-items:center;align-content:center;gap:clamp(22px,4vh,40px);padding:clamp(24px,5vh,56px) 20px 104px;visibility:hidden}
+main.open{visibility:visible}
+.stage{perspective:1400px;width:min(680px,100%)}
+.voucher{position:relative;display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);color:var(--print);background:var(--paper);border-radius:14px;opacity:0;transform:translateY(34vh) scale(.12) rotateY(-200deg);
+  -webkit-mask:radial-gradient(circle 13px at 38% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at 38% 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 13px at 38% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at 38% 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.open .voucher{opacity:1;transform:none;transition:transform 2.1s cubic-bezier(.17,.86,.25,1),opacity .5s ease}
+.voucher::before{content:"";position:absolute;inset:10px;border:1px solid #c79a4e;border-radius:7px;pointer-events:none}
+.voucher::after{content:"";position:absolute;left:38%;top:22px;bottom:22px;border-left:2px dashed #c79a4e88}
+.art{display:grid;place-items:center;padding:26px 16px 26px 22px}
+.art svg{font-variant-numeric:lining-nums;width:100%;max-width:210px;height:auto;display:block}
+.text{display:grid;align-content:center;gap:6px;padding:34px 34px 34px 38px}
+.text p{margin:0}
+.text .kind{color:#8a6526;font-weight:600}
+.text h1{font:600 clamp(32px,5.4vw,50px)/1.04 'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;margin:0;text-wrap:balance}
+.text .for{color:#5d5145}
+.sheen{position:absolute;inset:0;border-radius:14px;overflow:hidden;pointer-events:none}
+.sheen::before{content:"";position:absolute;inset:-40% auto -40% -60%;width:45%;transform:rotate(16deg);background:linear-gradient(90deg,#fff0,#ffe6b0b0,#fff0)}
+.open .sheen::before{left:130%;transition:left 1.5s ease 2.1s}
+.note{max-width:60ch;text-align:center;opacity:0;font:500 clamp(18px,2.1vw,21px)/1.5 'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;color:#f3eee4;margin:0;text-wrap:balance;text-shadow:0 0 14px #000,0 0 5px #000,0 0 2px #000}
+.open .note{opacity:1;transition:opacity 2.4s ease 2.3s}
+@media(max-width:560px){
+  .voucher{grid-template-columns:minmax(0,1fr);-webkit-mask:radial-gradient(circle 12px at 0 43%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 43%,#0000 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 12px at 0 43%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 43%,#0000 98%,#000) right/51% 100% no-repeat}
+  .voucher::after{left:24px;right:24px;top:43%;bottom:auto;border-left:0;border-top:2px dashed #c79a4e88}
+  .art{padding:26px 22px 14px}.art svg{max-width:150px}.voucher{grid-template-rows:43% 57%;aspect-ratio:.86}.text{padding:20px 28px 28px;text-align:center;justify-items:center}
+  .stage{max-width:340px}
+}
+</style>
+<main id="card">
+  <div class="stage"><section class="voucher" aria-label="Your prize">
+    <div class="art" id="art"></div>
+    <div class="text"><p class="kind">Gift voucher</p><h1 id="prize"></h1><p class="for" id="line"></p></div>
+    <div class="sheen"></div>
+  </section></div>
+  <p class="note">Happy Holidays, kindred spirit! I don't know how 2026 has treated you, and I don't want to casually wish that all your dreams come true in <span style="white-space:nowrap">2027—that</span> kind of blessing comes too easily. Instead, I hope next year brings you people you long to see, works worth waiting for, and quiet nights where you can fall asleep in peace. May your sweetest dreams come true!</p>
+</main>
+<nav class="tools"><a href="index.html#tree">Back to the tree</a><button id="music" aria-pressed="true">Music</button></nav>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script src="music.js"></script>
+<script>
+// ---------------------------------------------------------------- the three prizes: edit the words here
+const PRIZES = [
+  { name: '10 coffee vouchers', line: 'Good for ten warm cups of coffee.', art: `
+    <defs><linearGradient id="c1" x1="0" x2="1"><stop stop-color="#fff"/><stop offset=".6" stop-color="#f0e4d0"/><stop offset="1" stop-color="#d2bd9c"/></linearGradient><linearGradient id="c2" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#7a4a26"/><stop offset="1" stop-color="#3b1f0e"/></linearGradient></defs>
+    <g stroke-linecap="round" fill="none" stroke="#c79a4e" stroke-width="4" opacity=".8"><path d="M78 58c-12-14 10-22 0-40"/><path d="M104 54c-12-16 12-26 0-46"/><path d="M130 58c-12-14 10-22 0-40"/></g>
+    <ellipse cx="104" cy="184" rx="88" ry="15" fill="#d9c5a3"/><ellipse cx="104" cy="179" rx="88" ry="15" fill="#fffaf0"/><ellipse cx="104" cy="178" rx="50" ry="8" fill="#e6d6ba"/>
+    <path d="M156 96c34-8 40 44-8 46" fill="none" stroke="#e2d0b1" stroke-width="12"/><path d="M42 82h124c2 52-16 94-44 96H86c-28-2-46-44-44-96Z" fill="url(#c1)"/><ellipse cx="104" cy="82" rx="62" ry="14" fill="#fffaf0"/><ellipse cx="104" cy="84" rx="53" ry="10" fill="url(#c2)"/>
+    <path d="M104 91c-20-3-24-9-13-9 7 0 11 2 13 4 2-2 6-4 13-4 11 0 7 6-13 9Z" fill="#e9cfa6"/>
+    <g transform="translate(150 150)"><circle r="31" fill="#a8752b"/><circle r="27" fill="none" stroke="#ffe9bf" stroke-width="1.5"/><text y="9" text-anchor="middle" font-family="Cormorant Garamond,Georgia,serif" font-weight="600" font-size="27" fill="#fff6e2">× 10</text></g>` },
+  { name: 'A Christmas ornament', line: 'Good for one ornament to hang on your tree.', art: `
+    <defs><radialGradient id="o1" cx=".36" cy=".30" r=".8"><stop stop-color="#fff3d4"/><stop offset=".22" stop-color="#eec580"/><stop offset=".62" stop-color="#b57b2c"/><stop offset="1" stop-color="#5f3a0e"/></radialGradient><clipPath id="oc"><circle cx="110" cy="126" r="68"/></clipPath></defs>
+    <path d="M110 40C96 18 70 14 62 24s18 22 48 16c30 6 56-6 48-16s-34-6-48 16Z" fill="#1d5a45"/><path d="M110 40c-8 14-18 22-30 26l12 2-2 10c12-8 18-20 20-38Zm0 0c8 14 18 22 30 26l-12 2 2 10c-12-8-18-20-20-38Z" fill="#144535"/>
+    <rect x="97" y="46" width="26" height="16" rx="4" fill="#d9a955"/><path d="M97 52h26M97 57h26" stroke="#8c6220" stroke-width="1.5"/>
+    <circle cx="110" cy="126" r="68" fill="url(#o1)"/><g clip-path="url(#oc)"><path d="M36 122c30-16 118-16 148 0v24c-30-16-118-16-148 0Z" fill="#fff6e0" opacity=".9"/><g stroke="#a8752b" stroke-width="2" stroke-linecap="round"><path d="M72 118v16M65 122l14 8M79 122l-14 8M110 115v16M103 119l14 8M117 119l-14 8M148 118v16M141 122l14 8M155 122l-14 8"/></g><path d="M40 62c26-30 116-30 140 0-8 10-18 4-24 12s-16-2-24 6-20-2-28 4-18-6-26-2-28-8-38-20Z" fill="#fff" opacity=".95"/></g>
+    <ellipse cx="86" cy="98" rx="13" ry="7" fill="#fff" opacity=".55" transform="rotate(-32 86 98)"/><ellipse cx="110" cy="206" rx="46" ry="5" fill="#d9c5a3"/>` },
+  { name: 'A book and a bookmark', line: 'Good for one book, and a bookmark to keep your place.', art: `
+    <defs><linearGradient id="b1" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#23664f"/><stop offset="1" stop-color="#0d3327"/></linearGradient></defs>
+    <ellipse cx="108" cy="200" rx="84" ry="7" fill="#d9c5a3"/>
+    <path d="M52 34h104a8 8 0 0 1 8 8v146a8 8 0 0 1-8 8H52Z" fill="#e9dcc3"/><path d="M56 184h102M56 189h102M56 179h102" stroke="#c4b190" stroke-width="1.5"/>
+    <path d="M44 26h100a8 8 0 0 1 8 8v138a8 8 0 0 1-8 8H56a12 12 0 0 0-12 10Z" fill="url(#b1)"/><path d="M44 26v164a12 12 0 0 1 12-10V26Z" fill="#0a281f"/>
+    <rect x="68" y="40" width="72" height="126" rx="3" fill="none" stroke="#dcb262" stroke-width="2"/><path d="M104 62l17 30h-9l13 24h-10l14 26H79l14-26H83l13-24h-9Z" fill="#dcb262"/><path d="M104 142v10" stroke="#dcb262" stroke-width="4"/><path d="M104 50l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#fff0cc"/>
+    <path d="M120 180h18v34l-9-9-9 9Z" fill="#a8263a"/><g transform="rotate(9 184 96)"><rect x="168" y="38" width="30" height="112" rx="4" fill="#c79a4e"/><rect x="172" y="42" width="22" height="104" rx="2" fill="none" stroke="#fff3d4" stroke-width="1.3"/><circle cx="183" cy="50" r="3.4" fill="#fbf6ec"/><g stroke="#fff3d4" stroke-width="2" stroke-linecap="round"><path d="M183 78v28M171 85l24 14M195 85l-24 14"/></g><path d="M183 47c-4-16 6-20 2-32" fill="none" stroke="#a8263a" stroke-width="2.5"/><path d="M181 16l-5 18M185 15l0 19M189 16l5 17" stroke="#a8263a" stroke-width="2.5" stroke-linecap="round"/></g>` }
+];
+{
+  const roll = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32, p = PRIZES[Math.floor(roll * PRIZES.length)], el = id => document.getElementById(id);
+  el('prize').textContent = p.name; el('line').textContent = p.line; el('art').innerHTML = `<svg viewBox="0 0 216 220" role="img" aria-label="${p.name}">${p.art}</svg>`;
+  Box.listen(({ on }) => el('music').setAttribute('aria-pressed', on)); el('music').onclick = () => Box.toggle(); Box.auto();
+}
+</script>
+<script type="module">
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let shown = false; const reveal = () => { if (shown) return; shown = true; $('status').classList.add('gone'); $('card').classList.add('open'); Box.reveal(); };
+if (calm) reveal(); else start().catch(e => { console.error(e); reveal(); });
+
+async function start() {
+  const T = await import('three'); const [{ RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(['geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/UnrealBloomPass', 'postprocessing/OutputPass', 'postprocessing/ShaderPass'].map(f => import(`three/addons/${f}.js`)));
+  const R = new T.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); R.toneMapping = T.AgXToneMapping; R.toneMappingExposure = 1.25; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .1, 100); scene.background = new T.Color(0);
+  const TAU = Math.PI * 2, small = Math.min(innerWidth, innerHeight) < 600, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), seg = (t, a, b) => clamp((t - a) / (b - a)), sm = x => x * x * (3 - 2 * x), back = q => q >= 1 ? 1 : q <= 0 ? 0 : 1 + 2.7 * (q - 1) ** 3 + 1.7 * (q - 1) ** 2;
+
+  // soft boxes for the reflections, as on the tree page
+  { const s = new T.Scene(), add = (w, h, c, p) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(...c), side: T.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); s.add(m); };
+    s.add(new T.Mesh(new T.SphereGeometry(40, 24, 12), new T.MeshBasicMaterial({ color: new T.Color(.012, .013, .016), side: T.BackSide }))); add(5, 9, [11, 10.4, 9.6], [-9, 8, 9]); add(2.4, 11, [7, 9, 11.5], [11, 5, -4]); add(2.4, 11, [6, 7.4, 8.6], [-11, 5, -6]); add(8, 8, [3, 3, 3], [0, 13, 0]);
+    for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, m = new T.Mesh(new T.SphereGeometry(.12, 6, 5), new T.MeshBasicMaterial({ color: new T.Color(26, 16, 7) })); m.position.set(8 * Math.cos(a), -1 + (i * 37 % 40) / 8, 8 * Math.sin(a)); s.add(m); }
+    const p = new T.PMREMGenerator(R); scene.environment = p.fromScene(s, .01, .1, 100).texture; p.dispose(); }
+  const key = new T.DirectionalLight(0xfff2e2, 2.2); key.position.set(-3.5, 7, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 18 }); key.shadow.radius = 6; key.shadow.bias = -.0004; scene.add(key);
+  const rim = new T.DirectionalLight(0xa9d3ff, 2.0); rim.position.set(5, 4, -4); scene.add(rim);
+  const inner = new T.PointLight(0xffb45e, 0, 9, 1.6); inner.position.set(0, .5, 0); scene.add(inner);
+
+  // ------------------------------------------------------------ the box: four walls hinged at the floor, a lid, and a ribbon
+  const TONES = { ivory: 0xe2d7c4, emerald: 0x0a4638 }, tone = TONES[location.hash.slice(1)] ?? TONES.ivory;
+  const paper = new T.MeshPhysicalMaterial({ color: tone, roughness: .42, clearcoat: .6, clearcoatRoughness: .2 }), lining = new T.MeshPhysicalMaterial({ color: 0xf3e2bd, roughness: .55, emissive: 0xffb45a, emissiveIntensity: 0 });
+  const gold = new T.MeshPhysicalMaterial({ color: new T.Color(1, .72, .38), metalness: .9, roughness: .33, side: T.DoubleSide, envMapIntensity: 1.7, emissive: new T.Color(.13, .066, .020) });
+  const W = 1.7, H = 1.35, TH = .05, box = new T.Group(); scene.add(box);
+  const mesh = (g, m, p, parent = box) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; p && o.position.set(...p); parent.add(o); return o; };
+  mesh(new RoundedBoxGeometry(W, .06, W, 3, .02), paper, [0, .03, 0]); mesh(new T.BoxGeometry(W - .06, .01, W - .06), lining, [0, .066, 0]);
+  const walls = [0, 1, 2, 3].map(i => { const turn = new T.Group(), hinge = new T.Group(); turn.rotation.y = i * Math.PI / 2; hinge.position.set(0, .05, W / 2 - TH / 2); turn.add(hinge); box.add(turn); mesh(new RoundedBoxGeometry(W, H, TH, 3, .018), paper, [0, H / 2, 0], hinge); mesh(new T.BoxGeometry(W - .08, H - .06, .006), lining, [0, H / 2, -TH / 2 - .002], hinge); return hinge; });
+  const lid = new T.Group(); box.add(lid); const LY = H + .07; lid.position.y = LY; mesh(new RoundedBoxGeometry(W + .12, .34, W + .12, 5, .035), paper, [0, .02, 0], lid); mesh(new T.BoxGeometry(W, .01, W), lining, [0, -.156, 0], lid);
+
+  // every ribbon is a strip whose centre line is recomputed as it lets go
+  const strips = [], strip = (n, width, line, parent = box) => { const g = new T.BufferGeometry(), pos = new Float32Array((n + 1) * 6), idx = []; for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); const o = new T.Mesh(g, gold); o.castShadow = true; o.frustumCulled = false; parent.add(o); strips.push({ o, g, pos, n, width, line }); };
+  const v = new T.Vector3(), w = new T.Vector3(), u = new T.Vector3();
+  function lay(s, t) { for (let i = 0; i <= s.n; i++) { s.line(i / s.n, t, v, w); u.copy(w).normalize().multiplyScalar(s.width * (s.taper ? s.taper(i / s.n) : 1)); s.pos.set([v.x - u.x, v.y - u.y, v.z - u.z, v.x + u.x, v.y + u.y, v.z + u.z], i * 6); } s.g.attributes.position.needsUpdate = true; s.g.computeVertexNormals(); }
+  const D = { untie: [1.7, 3.0], slip: [2.7, 4.1], lid: [3.7, 5.3], walls: [4.5, 6.1], card: 5.9 }, TOP = LY + .20, hw = (W + .12) / 2 + .012;
+  // four bands from the knot, over the lid edge and down each side; they peel back and slide to the floor
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), full = hw + TOP;
+    strip(46, .13, (q, t, p, side) => { const e = sm(seg(t, D.slip[0] + k * .10, D.slip[1] + k * .10)), d = q * full, over = d > hw; let r = over ? hw : d, y = over ? TOP - (d - hw) : TOP; const lie = .02 + .015 * k; // resting curl on the floor
+      const fr = 1.35 + .95 * q + .16 * Math.sin(q * 9 + k), fy = lie + .13 * Math.abs(Math.sin(q * 7 + k * 1.3)) * (1 - q * .4), lift = Math.sin(e * Math.PI) * (.55 * (1 - q) + .1); r = mix(r, fr, e); y = mix(y, fy, e * e) + lift; const sway = e * .22 * Math.sin(q * 5 + k * 2);
+      p.set(r * c - sway * s, y, r * s + sway * c); side.set(-s, 0, c); }); }
+  // the bow: six loops and two tails, drawn back through the knot
+  for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + .26, c = Math.cos(a), s = Math.sin(a), R0 = .60 + .10 * (k % 2), up = .30 + .13 * (k % 2);
+    strip(30, .115, (q, t, p, side) => { const e = sm(seg(t, D.untie[0] + k * .07, D.untie[1] - .25 + k * .07)), z = R0 * (1 - e), th = q * Math.PI; p.set(c * z * Math.sin(th), TOP + .03 + up * (1 - e) * Math.sin(th) * (1 + Math.cos(th)) * .9 + .02, s * z * Math.sin(th)); side.set(-s, 0, c); }); strips[strips.length - 1].taper = q => .35 + .65 * Math.sin(Math.PI * q); }
+  for (let k = 0; k < 2; k++) { const a = .9 + k * 2.5, c = Math.cos(a), s = Math.sin(a);
+    strip(34, .10, (q, t, p, side) => { const e = sm(seg(t, D.untie[0], D.untie[1])), f = sm(seg(t, D.slip[0], D.slip[1])), L = mix(.75, 1.75, e) * q; let r = Math.min(L, hw) + Math.max(0, L - hw) * .15, y = TOP + .05 + .10 * Math.sin(q * 5) * (1 - e * .5) - Math.max(0, L - hw) * .95; r = mix(r, 1.55 + q * .9, f); y = mix(y, .03 + .08 * Math.abs(Math.sin(q * 8 + k)), f * f) + Math.sin(f * Math.PI) * .4 * (1 - q); p.set(c * r - s * .12 * Math.sin(q * 6), y, s * r + c * .12 * Math.sin(q * 6)); side.set(-s, 0, c); }); }
+  const knot = mesh(new T.SphereGeometry(.12, 24, 16), gold, [0, TOP + .05, 0]); knot.scale.set(1.15, .8, 1.15);
+
+  // dark floor that catches light and shadow
+  const floor = new T.Mesh(new T.CircleGeometry(9, 64).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float k;varying vec3 p;void main(){float d=length(p.xz);gl_FragColor=vec4(vec3(1.,.62,.27)*exp(-d*d*.35)*k*.32,1.);}', blending: T.AdditiveBlending, depthWrite: false })); scene.add(floor);
+  const catcher = new T.Mesh(new T.CircleGeometry(9, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x040405, roughness: .6, envMapIntensity: .03 })); catcher.receiveShadow = true; catcher.position.y = -.004; catcher.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vD;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=length(position.xz);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vD;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb*=1.-smoothstep(.9,3.3,vD);'); }; scene.add(catcher);
+
+  // light pouring out of the box
+  const shaft = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { k: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;vec4 c=modelViewMatrix*vec4(0.,position.y+.5,0.,1.);c.x+=position.x*7.;gl_Position=projectionMatrix*c;}',
+    fragmentShader: 'uniform float k,t;varying vec2 v;void main(){float y=v.y,x=(v.x-.5)*7.,w=.62+y*2.3;float b=exp(-pow(abs(x)/w,2.4)*2.2);float r=.72+.28*sin(x/w*9.+t*.5)*sin(x/w*17.-t*.33);gl_FragColor=vec4(vec3(1.,.70,.36)*b*r*pow(1.-y,2.2)*k*.55,1.);}' })); shaft.scale.y = 6; shaft.position.y = .1; shaft.frustumCulled = false; shaft.renderOrder = 3; scene.add(shaft);
+
+  // glitter: a fountain when the box opens, plus slow snow around it
+  const U = { t: { value: 0 }, px: { value: 900 }, t0: { value: D.lid[0] + .35 }, dim: { value: 1 } };
+  const pts = (n, fill, body) => { const A = new Float32Array(n * 4), B = new Float32Array(n * 4); for (let i = 0; i < n; i++) fill(i, A, B); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('A', new T.BufferAttribute(A, 4)); g.setAttribute('B', new T.BufferAttribute(B, 4));
+    const m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: U, vertexShader: `uniform float t,px,t0,dim;attribute vec4 A,B;varying vec3 c;void main(){vec3 p;float s,b;${body} vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float q=s*px/max(.1,-mv.z);b*=min(1.,q*q/2.6);gl_PointSize=clamp(q,1.6,60.);c*=b;}`,
+      fragmentShader: 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5)*2.,k=max(0.,1.-d);k=k*k*.55+smoothstep(.62,.30,d);gl_FragColor=vec4(c*k,1.);}' })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); };
+  const rn = Math.random, many = small ? .6 : 1;
+  pts(Math.floor(5200 * many), (i, A, B) => { const a = rn() * TAU; A.set([Math.cos(a), Math.sin(a), rn(), rn()], i * 4); B.set([rn(), rn(), rn(), rn()], i * 4); }, `
+    float slow=step(.62,B.w);float bt=t0+(slow>.5?B.x*9.:B.x*2.4);float age=t-bt,life=1.6+2.2*B.y;age=slow>.5&&age>0.?mod(age,life+2.):age;float l=age/life;
+    float v0=mix(1.6,3.9,A.w)*(slow>.5?.55:1.),r=.30+A.z*.5;p=vec3(A.x*(r*.6+age*(.18+.75*B.z)),.35+v0*age-.62*age*age*(slow>.5?.35:1.),A.y*(r*.6+age*(.18+.75*B.z)));p.x+=sin(t*1.6+B.z*40.)*.05;
+    c=mix(vec3(1.,.55,.17),vec3(1.,.90,.66),B.z);s=.008+.020*pow(A.w,6.)+.005*B.y;b=age<0.||l>1.||p.y<.02?0.:pow(1.-l,1.3)*(3.+2.6*sin(t*(8.+B.y*6.)+B.z*90.))*dim;`);
+  pts(Math.floor(900 * many), (i, A, B) => { A.set([rn() * 14 - 7, rn(), rn() * 12 - 7, rn()], i * 4); B.set([rn(), rn(), rn(), rn()], i * 4); }, `
+    float y=fract(A.y-t*.045*(.5+.7*A.w));p=vec3(A.x+sin(t*.5*(.4+B.x)+B.y*30.)*.35,y*8.-.4,A.z+cos(t*.4+B.z*30.)*.3);c=vec3(.80,.90,1.);s=.008+.012*pow(B.w,4.);b=.95*(.4+.6*B.x)*smoothstep(0.,.05,y)*smoothstep(1.,.92,y);`);
+
+  // ------------------------------------------------------------ picture
+  const comp = new EffectComposer(R, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })); comp.addPass(new RenderPass(scene, cam));
+  comp.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb;if(!(c.r+c.g+c.b<1e5))c=vec3(0.);float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(m>6.?c*6./m:c,1.);}' }));
+  const bloom = new UnrealBloomPass(new T.Vector2(4, 4), .16, .5, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
+  const eye = new T.Vector3(), look = new T.Vector3(); let portrait = 1;
+  const fit = () => { const W_ = innerWidth, H_ = innerHeight, r = Math.min(devicePixelRatio || 1, small ? 1.6 : 2); cam.aspect = W_ / H_; portrait = Math.max(1, 1.02 / cam.aspect); cam.updateProjectionMatrix(); R.setPixelRatio(r); R.setSize(W_, H_, false); comp.setPixelRatio(r); comp.setSize(W_, H_); U.px.value = H_ * r / Math.tan(cam.fov * Math.PI / 360); }; fit(); addEventListener('resize', () => { fit(); if (held) frame(0); });
+
+  let t = 0, held = false; const cues = new Set(), cue = (k, a, f) => { if (t >= a && !cues.has(k)) { cues.add(k); f(); } };
+  function frame(dt) {
+    t += dt; U.t.value = t; const arrive = back(seg(t, .25, 1.15)), hop = Math.sin(seg(t, 1.2, 1.65) * Math.PI), open = sm(seg(t, ...D.lid)), fall = seg(t, ...D.walls), after = sm(seg(t, D.card - .3, D.card + 2.2));
+    cue('hi', .3, () => { $('status').textContent = 'Unwrapping your gift'; Box.chime(1); }); cue('r', D.untie[0], () => Box.ribbon()); cue('l', D.lid[0] + .1, () => { Box.shimmer(1); $('status').classList.add('gone'); }); cue('card', D.card, reveal);
+    box.scale.setScalar(Math.max(1e-4, arrive)); box.position.y = hop * .10; box.rotation.set(0, -.52 + .10 * Math.sin(t * .4) + seg(t, 1.2, 1.7) * .06 * Math.sin(t * 34) * (1 - seg(t, 1.55, 1.8)), 0);
+    for (const s of strips) lay(s, t); knot.scale.setScalar(Math.max(1e-4, 1 - sm(seg(t, D.untie[1] - .5, D.untie[1]))));
+    lid.position.set(-open * 1.7, LY + Math.sin(Math.min(1, open * 1.1) * Math.PI * .5) * 1.5 * (1 - seg(t, D.lid[1] - .2, D.lid[1] + 1.0) * .0) - Math.max(0, seg(t, D.lid[0] + 1.0, D.lid[1] + .8)) ** 2 * (LY + 1.32), -open * 1.25); lid.rotation.set(-open * .55, open * .5, open * 1.0 - seg(t, D.lid[0] + 1.0, D.lid[1] + .8) ** 2 * 1.0);
+    walls.forEach((h, i) => { const q = clamp((fall * 1.5 - i * .12)), b = q < 1 ? q * q * (2.7 * q - 1.7) * .55 + q * q * .45 : 1; h.rotation.x = b * Math.PI * .5 * .985; });
+    const L = sm(seg(t, D.lid[0] + .1, D.lid[0] + 1.4)), hush = 1 - after * .62; lining.emissiveIntensity = L * 1.5 * hush; inner.intensity = L * 26 * hush; inner.position.y = .45 + L * .5; shaft.material.uniforms.k.value = L * hush * (1 + .08 * Math.sin(t * 3)); shaft.material.uniforms.t.value = t; floor.material.uniforms.k.value = L * hush; U.dim.value = 1 - after * .68;
+    // the camera settles low, so the light rises from below the voucher
+    const d = mix(8.6, 9.6, after) * portrait, high = d * Math.tan(cam.fov * Math.PI / 360) * 1.06; eye.set(Math.sin(t * .05) * .3, mix(3.1, high + d * .1, after), d); look.set(0, mix(.95, high, after), 0); cam.position.copy(eye); cam.lookAt(look); comp.render(dt);
+  }
+  let last = 0; const loop = n => { if (held) return; requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(0, (n - last) / 1000)); last = n; frame(dt); };
+  window.gift = { step(dt) { held = true; frame(dt); }, get t() { return t; } }; frame(0);
+  if (new URLSearchParams(location.search).has('hold')) held = true; else requestAnimationFrame(n => { last = n; loop(n); });
+}
+</script>
+</body>
+</html>
