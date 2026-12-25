@@ -17,7 +17,7 @@ const Box = (() => {
   }
   function note(m, t, v = .2, len = 2.4, out = music) {
     for (const [k, a, d] of [[1, 1, 1], [2, .28, .6], [3.01, .16, .34], [5.43, .07, .14]]) {
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz(m) * k;
+      if (hz(m) * k > 15000) continue; const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz(m) * k;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .004); g.gain.exponentialRampToValueAtTime(1e-4, t + len * d);
       o.connect(g); g.connect(out); o.start(t); o.stop(t + len * d + .05);
     }
@@ -56,7 +56,10 @@ const Box = (() => {
     toggle() { if (want && performance.now() - woke < 700) return; if (want) stop(); else { bar = 0; start(); } store(localStorage, 'tree-music', want ? 'on' : 'off'); },
     listen(f) { listeners.push(f); tell(); },
     chime(i) { const s = [77, 79, 81, 84, 86, 89]; strew([s[i % 6], s[(i + 2) % 6] + 12], .12, .15, 3); },
-    star() { strew([84, 88, 91, 96, 100, 103], .055, .13, 3.6); },
+    // a harp climbing with the spiral, the star's bright chord, and the light bursting from a gift
+    rise(sec) { const s = [0, 2, 4, 7, 9], n = 26; strew(Array.from({ length: n }, (_, i) => 53 + 12 * Math.floor(i / 5) - (i / 5 > 4 ? 12 : 0) + s[i % 5]), sec / n, .055, 2.2); },
+    star() { strew([65, 77, 81, 84], .01, .16, 5); strew([89, 93, 96, 101, 105, 108], .06, .13, 4); },
+    burst() { strew([65, 77], .01, .13, 2.6); strew([84, 89, 93, 96, 101, 105], .045, .12, 2.4); },
     shimmer(k = 0) { strew([89, 93, 96, 101, 105].map(n => n + (k % 3) * 2 - 2), .07, .06, 1.8); },
     ribbon() { strew([96, 93, 89, 86, 84, 81], .09, .05, 1.2); },
     reveal() { strew([65, 69, 72, 77, 81, 84, 89, 93, 96], .085, .12, 3.4); }

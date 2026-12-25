@@ -1,6 +1,6 @@
-"""Snow Christmas tree on pure black – complete Blender scene, built from code (Blender / bpy 5.x).
+"""Christmas tree on pure black – complete Blender scene, built from code (Blender / bpy 5.x).
 
-  python3 scene.py            build, save galaxy_tree.blend, export tree.glb + layout.json
+  python3 scene.py            build, save christmas_tree.blend, export tree.glb + layout.json
   python3 scene.py render W H SAMPLES out.png [hero|detail|top]
 Run inside Blender instead:   blender --background --python scene.py
 """
@@ -8,11 +8,10 @@ import bpy, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector, Quaternion
 
-HERE = os.path.dirname(os.path.abspath(__file__)); TEX = os.path.join(HERE, "tex")
+HERE = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[1:] if "bpy" in sys.modules and not bpy.app.binary_path.endswith("blender") else []
 rng = np.random.default_rng(2412)
 TAU = math.tau; GOLDEN = math.pi * (3 - math.sqrt(5))
-GAL_R = 7.6; TANP = math.tan(math.radians(21))
 Z0, Z1 = .62, 6.45                                  # foliage from / to
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
@@ -68,12 +67,6 @@ def emit(name, color, strength):
     nt.links.new(e.outputs[0], o.inputs[0]); m.cycles.emission_sampling = "NONE"
     return m
 
-def textured(name, img, **kw):
-    m = mat(name, **kw); nt = m.node_tree; t = nt.nodes.new("ShaderNodeTexImage")
-    t.image = bpy.data.images.load(os.path.join(TEX, img), check_existing=True)
-    nt.links.new(t.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"])
-    return m
-
 GOLD = mat("gold", Base_Color=(1., .60, .235, 1), Metallic=1, Roughness=.09)
 SATIN = mat("champagne", Base_Color=(1., .72, .46, 1), Metallic=1, Roughness=.34)
 PEARL = mat("pearl", Base_Color=(.90, .88, .86, 1), Metallic=.15, Roughness=.16, Coat_Weight=1, Coat_Roughness=.03,
@@ -81,28 +74,11 @@ PEARL = mat("pearl", Base_Color=(.90, .88, .86, 1), Metallic=.15, Roughness=.16,
 DIAMOND = mat("diamond", Base_Color=(.93, .98, 1, 1), Transmission_Weight=1, Roughness=0, IOR=2.1,
               Transmission_Dispersion_Scale=1, Transmission_Dispersion_Abbe_Number=18, Emission_Color=(.55, .82, 1, 1), Emission_Strength=.045)
 GLASS = mat("glass", Base_Color=(.97, .99, 1, 1), Transmission_Weight=1, Roughness=0, IOR=1.18)
-RINGM = mat("ring_dust", Base_Color=(.42, .25, .13, 1), Metallic=.6, Roughness=.5)
-def ring_bands(m):
-    """Fine dust bands by radius, with see-through gaps"""
-    nt = m.node_tree; N = nt.nodes; Lk = nt.links; b = N["Principled BSDF"]
-    tc = N.new("ShaderNodeTexCoord"); ln = N.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"; mr = N.new("ShaderNodeMapRange")
-    mr.inputs[1].default_value = 1.35; mr.inputs[2].default_value = 2.15; Lk.new(tc.outputs["Object"], ln.inputs[0]); Lk.new(ln.outputs["Value"], mr.inputs[0])
-    cr = N.new("ShaderNodeValToRGB"); el = cr.color_ramp.elements
-    stops = [(0, (.10, .05, .02), .15), (.10, (.30, .16, .07), .75), (.20, (.62, .36, .17), .95), (.29, (.34, .18, .08), .8), (.36, (.80, .52, .28), 1), (.46, (.46, .26, .12), .9),
-             (.55, (.70, .44, .22), .95), (.60, (.02, .01, .01), .04), (.66, (.02, .01, .01), .04), (.70, (.52, .30, .14), .85), (.80, (.72, .47, .26), .8), (.90, (.36, .20, .09), .5), (1, (.2, .1, .05), 0)]
-    el[0].position = 0; el[1].position = 1
-    for p, c, a in stops[1:-1]: el.new(p)
-    for e, (p, c, a) in zip(el, stops): e.position = p; e.color = (*c, a)
-    Lk.new(mr.outputs[0], cr.inputs[0]); Lk.new(cr.outputs[0], b.inputs["Base Color"]); Lk.new(cr.outputs[1], b.inputs["Alpha"])
-ring_bands(RINGM); RINGM.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = .25
 BARK = mat("bark", Base_Color=(.030, .017, .010, 1), Roughness=.75)
 LACQ = {"midnight": mat("box_midnight", Base_Color=hexlin("#0a1b33"), Roughness=.3, Coat_Weight=1, Coat_Roughness=.04),
-        "garnet": mat("box_garnet", Base_Color=hexlin("#6e0f22"), Roughness=.3, Coat_Weight=1, Coat_Roughness=.04),
+        "red": mat("box_red", Base_Color=hexlin("#a50f1c"), Roughness=.3, Coat_Weight=1, Coat_Roughness=.04),
         "ivory": mat("box_ivory", Base_Color=hexlin("#d8cbb8"), Roughness=.4, Coat_Weight=.6, Coat_Roughness=.1),
         "emerald": mat("box_emerald", Base_Color=hexlin("#07382f"), Roughness=.3, Coat_Weight=1, Coat_Roughness=.04)}
-PLANET = {k: textured("planet_" + k, f"planet_{k}.jpg", Roughness=.42, Coat_Weight=1, Coat_Roughness=.03)
-          for k in ("champagne", "ice", "garnet", "emerald")}
-
 def snow_material():
     """Soft, slightly translucent snow with tiny mirror-like grains"""
     m = mat("snow", Base_Color=(.93, .96, .99, 1), Roughness=.62, Subsurface_Weight=.55, Subsurface_Radius=(.35, .55, 1.0), Subsurface_Scale=.045)
@@ -333,11 +309,10 @@ for m in SPRIGS: m.materials.append(NEEDLE)
 BALL = ball("ball"); CAP = lathe("cap", [(0, .16), (.10, .16), (.115, .14), (.115, .0), (.13, -.02)], 24)
 LOOP = torus("loop", .05, .012, 24, 8)
 BRIO, STAR, BOX, BOW = briolette(), star_mesh(), rounded_box(), bow()
-RING = lathe("saturn", [(1.35, 0), (1.62, .004), (1.66, 0), (1.74, 0), (2.15, 0)], 96)
 
 # ---------------------------------------------------------------- the tree
 rng2 = np.random.default_rng(77); snowbits = []          # its own dice, so the tree itself keeps its shape
-layout = dict(snow=[], hats=[], flakes=[], sprigs=[], ornaments=[], drops=[], lights=[], beads=[], gifts=[], orbits=[], meta=dict(galaxy=GAL_R))
+layout = dict(snow=[], hats=[], flakes=[], sprigs=[], ornaments=[], drops=[], lights=[], beads=[], gifts=[], meta={})
 def rec(M):
     p, q, s = M.decompose(); return [round(v, 4) for v in (*p, q.x, q.y, q.z, q.w, s.x)]
 
@@ -397,30 +372,17 @@ WOOD = add("wood", tube("wood", paths, radii), "Tree / wood", BARK)
 POT = add("pot", lathe("pot", [(0, .02), (.30, .02), (.33, .05), (.30, .09), (.27, .13), (.36, .24), (.46, .40), (.49, .47), (.47, .50), (.43, .48), (0, .46)], 96, .018), "Tree / wood", GOLD)
 
 # ---------------------------------------------------------------- ornaments on branch tips
-KINDS = ["pearl", "champagne", "galaxy", "pearl", "gold", "pearl", "galaxy", "champagne"]
+KINDS = ["pearl", "champagne", "glass", "pearl", "gold", "pearl", "glass", "champagne"]
 used = []
 def hang(obj_r, tip, out): return tip + out * .02 + np.array([0, 0, -obj_r * 1.17 - .055])
 HATS = [snow_hat(i) for i in range(3)]
 FLAKES = [snowflake(i) for i in range(5)]
-def disc_material(name, strength):
-    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes; Lk = nt.links
-    t = N.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(TEX, "galaxy.jpg"), check_existing=True); t.extension = "CLIP"
-    e = N.new("ShaderNodeEmission"); e.inputs[1].default_value = strength; tr = N.new("ShaderNodeBsdfTransparent"); a = N.new("ShaderNodeAddShader"); o = N.new("ShaderNodeOutputMaterial")
-    g = N.new("ShaderNodeGamma"); g.inputs[1].default_value = 1.35; h = N.new("ShaderNodeHueSaturation"); h.inputs["Saturation"].default_value = 1.35
-    Lk.new(t.outputs[0], g.inputs[0]); Lk.new(g.outputs[0], h.inputs["Color"]); Lk.new(h.outputs[0], e.inputs[0]); Lk.new(e.outputs[0], a.inputs[0]); Lk.new(tr.outputs[0], a.inputs[1]); Lk.new(a.outputs[0], o.inputs[0])
-    m.cycles.emission_sampling = "NONE"; return m
-def quad(name, s): return mesh(name, [(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [(0, 1, 2, 3)], True, None, [(0, 0), (1, 0), (1, 1), (0, 1)])
-ORBQ = quad("orbdisc", 1); ORBQ.materials.append(disc_material("orb_galaxy_glow", 5))
-
 def bauble(kind, p, r, spin, where="Ornaments", cap=True):
     base = Matrix.Translation(p) @ Matrix.Rotation(spin, 4, "Z") @ Matrix.Rotation(.35, 4, "X")
-    material = {"gold": GOLD, "champagne": SATIN, "pearl": PEARL, "galaxy": GLASS, "ice": PLANET["ice"], "garnet": PLANET["garnet"],
-                "emerald": PLANET["emerald"], "planet_champagne": PLANET["champagne"]}[kind]
+    material = {"gold": GOLD, "champagne": SATIN, "pearl": PEARL, "glass": GLASS}[kind]
     me = bpy.data.meshes.get("ball_" + kind)
     if not me: me = BALL.copy(); me.name = "ball_" + kind; me.materials.append(material)
     o = add("bauble " + kind, me, where, matrix=base @ Matrix.Scale(r, 4))
-    if kind == "galaxy": add("orb galaxy", ORBQ, where, matrix=Matrix.Translation(p) @ Matrix.Rotation(spin, 4, "Z") @ Matrix.Rotation(.75, 4, "X") @ Matrix.Scale(r * .93, 4))
-    if kind == "planet_champagne": add("ring", RING, where, RINGM, matrix=base @ Matrix.Scale(r * .82, 4))
     if cap:
         top = Matrix.Translation(Vector(p) + Vector((0, 0, r * .97))) @ Matrix.Scale(max(r, .12) * 1.25, 4)
         add("cap", CAP, where, GOLD, matrix=top); add("loop", LOOP, where, GOLD, matrix=top @ Matrix.Translation((0, 0, .2)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
@@ -455,15 +417,13 @@ for i in range(400):                                   # crystal snowflakes hung
         add("snowflake ornament", FLAKES[v], "Snowflakes", ICE, Matrix.Translation(p) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(R, 4)); layout["flakes"].append([round(float(k), 4) for k in (*p, R, yaw)] + [v]); nf += 1
         if nf == 20: break
 
-# ---------------------------------------------------------------- the galaxy arm that becomes the garland
-TURNS = 3.15; TH1 = math.log(3.25 / (.1 * GAL_R)) / TANP
+# ---------------------------------------------------------------- the garland: one helix from the lowest branches to the star
+TURNS = 3.15; TH1 = 3.784
 def arm_path(th, off):
-    th = np.asarray(th, float); rd = .1 * GAL_R * np.exp(th * TANP); zc = .95 + (TH1 - th) / (TAU * TURNS) * 5.35
-    zc_ = np.clip(zc, .7, 6.75); rc = cone(np.minimum(zc_, 6.42)) + .13; s = smooth(TH1 + 1.15, TH1 - .75, th)
-    r = rd * (1 - s) + rc * s; z = .07 * (1 - s) + zc_ * s; a = th + off
-    return np.stack([r * np.cos(a), r * np.sin(a), z], -1), s
+    th = np.asarray(th, float); z = np.clip(.95 + (TH1 - th) / (TAU * TURNS) * 5.35, .7, 6.75); r = cone(np.minimum(z, 6.42)) + .13; a = th + off
+    return np.stack([r * np.cos(a), r * np.sin(a), z], -1), np.ones_like(th)
 TH_TOP = TH1 - TAU * TURNS
-layout["meta"].update(turns=TURNS, th1=TH1, tanp=TANP)
+layout["meta"].update(turns=TURNS, th1=TH1)
 
 def points(name, P, R, Ccol, strength, where):
     pc = bpy.data.pointclouds.new(name); pc.resize(len(P))
@@ -483,7 +443,7 @@ for arm, (off, mixc) in enumerate([(0, (.55, .00, .00, .45))]):
     P, s = arm_path(th, off); sig = .026
     heavy = np.where(rng.random(n) < .22, 2.6, 1.0)
     P = P + rng.normal(0, 1, (n, 3)) * (sig * heavy)[:, None] * np.array([1, 1, .8])
-    R = np.minimum(.0032 + .0030 * rng.pareto(2.1, n), .021); points(f"garland dust {arm}", P, R, starcol(n, mixc), 3.4, "Galaxy")
+    R = np.minimum(.0032 + .0030 * rng.pareto(2.1, n), .021); points(f"garland dust {arm}", P, R, starcol(n, mixc), 3.4, "Sky")
 # jewelled chain on the golden arm
 th = np.linspace(TH1 - .55, TH_TOP + .25, 6000); P, _ = arm_path(th, 0); sag = np.abs(np.sin(np.linspace(0, 1, 6000) ** .8 * 62)); P[:, 2] += -.03 + .055 * (1 - sag) ** 1.0
 seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; nb = int(seg[-1] / .066)
@@ -500,7 +460,7 @@ for i, idx in enumerate(rng.choice(outer, 330, replace=False)):
     c = 0; p = twigpts[idx] + np.array([0, 0, .03]); o = add("fairy", [FAIRY, FAIRYC][c], "Fairy lights", matrix=Matrix.Translation(p) @ Matrix.Scale(.0135, 4))
     o.visible_diffuse = False; layout["lights"].append([round(float(v), 4) for v in p] + [c])
 
-# ---------------------------------------------------------------- star, armillary rings, planets in orbit
+# ---------------------------------------------------------------- the star
 STARZ = 7.34; rig = bpy.data.objects.new("Star rig", None); coll("Star").objects.link(rig); rig.location = (0, 0, STARZ)
 SM = mat("star_gold", Base_Color=(1, .74, .40, 1), Metallic=1, Roughness=.13, Emission_Color=(1, .62, .26, 1), Emission_Strength=.9)
 so = add("star", STAR, "Star", SM); so.parent = rig
@@ -508,7 +468,7 @@ core = add("star core", FAIRY.copy(), "Star"); core.data.materials[0] = emit("st
 layout["star"] = STARZ
 # ---------------------------------------------------------------- presents
 SLAB = snow_slab(); RIBBON = BOX.copy(); RIBBON.name = "ribbon_box"
-GIFTS = [(-1.62, -1.45, .54, .42, .54, .35, "ivory"), (-1.12, -2.08, .34, .27, .34, -.3, "emerald"), (1.52, -1.62, .56, .36, .44, -.35, "ivory")]
+GIFTS = [(-1.62, -1.45, .54, .42, .54, .35, "ivory"), (-1.12, -2.08, .34, .27, .34, -.3, "emerald"), (1.62, -1.45, .56, .36, .44, -.35, "ivory"), (.98, -2.14, .52, .44, .48, .28, "red")]
 for x, y, w, h, d, rot, c in GIFTS:
     M = Matrix.Translation((x, y, h / 2 + .012)) @ Matrix.Rotation(rot, 4, "Z")
     me = BOX.copy(); me.name = "box_" + c; add("gift", me, "Presents", LACQ[c], M @ Matrix.Diagonal((w, d, h, 1)))
@@ -516,13 +476,14 @@ for x, y, w, h, d, rot, c in GIFTS:
     add("ribbon", RIBBON, "Presents", GOLD, M @ Matrix.Diagonal((rib, d * 1.012, h * 1.015, 1))); add("ribbon", RIBBON, "Presents", GOLD, M @ Matrix.Diagonal((w * 1.012, rib, h * 1.015, 1)))
     add("bow", BOW, "Presents", GOLD, M @ Matrix.Translation((0, 0, h / 2 + min(w, d) * .030)) @ Matrix.Scale(min(w, d) * 1.25, 4)); layout["gifts"].append([x, y, w, h, d, rot, c]); add("gift snow", SLAB, "Snow", SNOW, M @ Matrix.Translation((0, 0, h / 2)) @ Matrix.Diagonal((w, d, min(w, d) * .48, 1)))
 
-# ---------------------------------------------------------------- galaxy disc, mirror lake, stars
+# ---------------------------------------------------------------- a dark mirror to stand on
+def quad(name, s): return mesh(name, [(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [(0, 1, 2, 3)], True, None, [(0, 0), (1, 0), (1, 1), (0, 1)])
 WATER = mat("obsidian", Base_Color=(0, 0, 0, 1), Roughness=.09, IOR=1.45)
 nt = WATER.node_tree; N = nt.nodes; Lk = nt.links; geo = N.new("ShaderNodeNewGeometry"); ln = N.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"
 fd = N.new("ShaderNodeMapRange"); fd.interpolation_type = "SMOOTHERSTEP"; fd.inputs[1].default_value = 3.2; fd.inputs[2].default_value = 6.5; tr = N.new("ShaderNodeBsdfTransparent"); mx = N.new("ShaderNodeMixShader")
 Lk.new(geo.outputs["Position"], ln.inputs[0]); Lk.new(ln.outputs["Value"], fd.inputs[0]); Lk.new(fd.outputs[0], mx.inputs[0]); Lk.new(N["Principled BSDF"].outputs[0], mx.inputs[1]); Lk.new(tr.outputs[0], mx.inputs[2])
 Lk.new(mx.outputs[0], N["Material Output"].inputs[0])
-w = add("mirror lake", quad("lake", 13), "Galaxy", WATER)
+w = add("mirror lake", quad("lake", 13), "Sky", WATER)
 def tumble(p, R, v): return Matrix.Translation(p) @ Matrix.LocRotScale(None, Quaternion(rng2.normal(0, 1, 4)).normalized(), None) @ Matrix.Scale(R, 4)
 k = 0
 while k < 104:
@@ -604,7 +565,7 @@ if __name__ == "__main__":
         json.dump(layout, open(os.path.join(HERE, "layout.json"), "w"), separators=(",", ":"))
         for im in bpy.data.images:
             if im.filepath: im.pack()
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "galaxy_tree.blend"), compress=True)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "christmas_tree.blend"), compress=True)
         # one copy of each unique mesh for three.js; placements travel in layout.json
         ex = bpy.data.collections.new("export"); scn.collection.children.link(ex)
         for me in [sprig(i, 78, .5, True) for i in range(3)] + [mesh(f"cushion{i}", *cushion(i, 8, 7)) for i in range(4)] + HATS + FLAKES + [SLAB, bpy.data.meshes["drift"]] + [WOOD.data, POT.data, STAR, BRIO, BOX, BOW, CAP, LOOP]:

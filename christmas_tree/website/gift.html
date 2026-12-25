@@ -11,6 +11,7 @@
 :root{color-scheme:dark;--bg:#000;--ink:#f4f8fb;--soft:#c3cad0;--gold:#ffd9a3;--paper:#fbf6ec;--print:#2a2119}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 Mulish,"Avenir Next",system-ui,sans-serif;overflow-x:clip}
 a,button{color:inherit;font:600 16px/1 Mulish,system-ui,sans-serif}
 :focus-visible{outline:2px solid var(--gold);outline-offset:4px}
@@ -20,25 +21,38 @@ a,button{color:inherit;font:600 16px/1 Mulish,system-ui,sans-serif}
 <body>
 <style>
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-.tools{position:fixed;z-index:3;inset:auto 0 0;display:flex;justify-content:space-between;gap:12px;padding:20px max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));pointer-events:none}
-.tools>*{pointer-events:auto;min-height:46px;display:inline-flex;align-items:center;padding:0 20px;border-radius:23px;border:1px solid #ffffff2e;background:rgba(14,18,22,.6);text-decoration:none;cursor:pointer;transition:border-color .25s,color .25s}
-.tools>*:hover{border-color:var(--gold)}
-#music[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
-#status{position:fixed;z-index:2;inset:auto 0 88px;text-align:center;margin:0;color:var(--soft);transition:opacity .8s;pointer-events:none}
+.back,#music{position:fixed;z-index:3;top:max(16px,env(safe-area-inset-top));height:44px;display:grid;place-items:center;border:0;border-radius:22px;background:none;color:var(--soft);text-decoration:none;cursor:pointer;transition:color .25s;text-shadow:0 0 10px #000}
+.back{left:max(18px,env(safe-area-inset-left));font-size:15px}
+#music{right:max(16px,env(safe-area-inset-right));width:44px;padding:0;opacity:.8}
+.back:hover,#music:hover{color:var(--gold);opacity:1}
+#music svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#music[aria-pressed=true] .slash{display:none}
+.flood{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 58%,#fffaf0 0,#ffe9b8 9%,#ffc869 19%,#c97f22 34%,#5a340c 56%,#120a02 78%,#000 100%)}
+@media (prefers-reduced-motion:no-preference){.flood{animation:clear 1.5s ease-out both}}
+@keyframes clear{0%{opacity:1}100%{opacity:0}}
+#status{position:fixed;z-index:2;inset:auto 0 48px;text-align:center;margin:0;color:var(--soft);transition:opacity .8s;pointer-events:none}
 .gone{opacity:0;visibility:hidden}
 </style>
 <canvas id="view" aria-hidden="true"></canvas>
 <p id="status" role="status">Your gift is on its way</p>
 
 <style>
-main{position:relative;z-index:1;min-height:100%;display:grid;justify-items:center;align-content:center;gap:clamp(22px,4vh,40px);padding:clamp(24px,5vh,56px) 20px 104px;visibility:hidden}
+main{position:relative;z-index:1;min-height:100%;display:grid;justify-items:center;align-content:center;gap:clamp(34px,6vh,58px);padding:clamp(76px,9vh,96px) 20px clamp(40px,9vh,96px);visibility:hidden}
 main.open{visibility:visible}
 .stage{perspective:1400px;width:min(680px,100%)}
-.voucher{position:relative;display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);color:var(--print);background:var(--paper);border-radius:14px;opacity:0;transform:translateY(34vh) scale(.12) rotateY(-200deg);
-  -webkit-mask:radial-gradient(circle 13px at 38% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at 38% 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 13px at 38% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at 38% 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.voucher{position:relative;padding:4px;border-radius:17px;opacity:0;transform:translateY(34vh) scale(.12) rotateY(-200deg)}
 .open .voucher{opacity:1;transform:none;transition:transform 2.1s cubic-bezier(.17,.86,.25,1),opacity .5s ease}
-.voucher::before{content:"";position:absolute;inset:10px;border:1px solid #c79a4e;border-radius:7px;pointer-events:none}
-.voucher::after{content:"";position:absolute;left:38%;top:22px;bottom:22px;border-left:2px dashed #c79a4e88}
+/* golden light around the outer edge: a soft halo, and a foil rim whose shine keeps travelling */
+.voucher::before,.voucher::after{content:"";position:absolute;inset:0;border-radius:17px;pointer-events:none}
+.voucher::before{box-shadow:0 0 7px 1px #fff1c4,0 0 26px 5px #ffc55d,0 0 64px 14px #e8962fa6,0 0 150px 40px #c4741c66}
+.voucher::after{box-shadow:0 0 14px 3px #fff0bf,0 0 90px 26px #ffb544a0;opacity:.2;animation:breathe 2.8s ease-in-out 1.6s infinite alternate}
+@keyframes breathe{to{opacity:1}}
+.rim,.sheet{--n:13px;-webkit-mask:radial-gradient(circle var(--n) at 38% 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle var(--n) at 38% 100%,#0000 97%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle var(--n) at 38% 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle var(--n) at 38% 100%,#0000 97%,#000) bottom/100% 51% no-repeat}
+.rim{position:absolute;inset:0;border-radius:17px;background:conic-gradient(from var(--a),#fffbe6,#f3bb55 9%,#b9781f 22%,#ffd98a 38%,#fffbe6 50%,#f0b24a 59%,#b9781f 72%,#ffd98a 88%,#fffbe6);animation:run 6s linear infinite}
+@keyframes run{to{--a:360deg}}
+.sheet{--n:14px;position:relative;display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);color:var(--print);background:var(--paper);border-radius:13px;overflow:hidden}
+.sheet::before{content:"";position:absolute;inset:9px;border:1px solid #c79a4e;border-radius:7px;pointer-events:none}
+.sheet::after{content:"";position:absolute;left:38%;top:22px;bottom:22px;border-left:2px dashed #c79a4e88}
 .art{display:grid;place-items:center;padding:26px 16px 26px 22px}
 .art svg{font-variant-numeric:lining-nums;width:100%;max-width:210px;height:auto;display:block}
 .text{display:grid;align-content:center;gap:6px;padding:34px 34px 34px 38px}
@@ -46,27 +60,30 @@ main.open{visibility:visible}
 .text .kind{color:#8a6526;font-weight:600}
 .text h1{font:600 clamp(32px,5.4vw,50px)/1.04 'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;margin:0;text-wrap:balance}
 .text .for{color:#5d5145}
-.sheen{position:absolute;inset:0;border-radius:14px;overflow:hidden;pointer-events:none}
+.sheen{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .sheen::before{content:"";position:absolute;inset:-40% auto -40% -60%;width:45%;transform:rotate(16deg);background:linear-gradient(90deg,#fff0,#ffe6b0b0,#fff0)}
 .open .sheen::before{left:130%;transition:left 1.5s ease 2.1s}
 .note{max-width:60ch;text-align:center;opacity:0;font:500 clamp(18px,2.1vw,21px)/1.5 'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;color:#f3eee4;margin:0;text-wrap:balance;text-shadow:0 0 14px #000,0 0 5px #000,0 0 2px #000}
 .open .note{opacity:1;transition:opacity 2.4s ease 2.3s}
 @media(max-width:560px){
-  .voucher{grid-template-columns:minmax(0,1fr);-webkit-mask:radial-gradient(circle 12px at 0 43%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 43%,#0000 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 12px at 0 43%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 43%,#0000 98%,#000) right/51% 100% no-repeat}
-  .voucher::after{left:24px;right:24px;top:43%;bottom:auto;border-left:0;border-top:2px dashed #c79a4e88}
-  .art{padding:26px 22px 14px}.art svg{max-width:150px}.voucher{grid-template-rows:43% 57%;aspect-ratio:.86}.text{padding:20px 28px 28px;text-align:center;justify-items:center}
-  .stage{max-width:340px}
+  .stage{max-width:336px}
+  .rim,.sheet{-webkit-mask:radial-gradient(circle var(--n) at 0 42%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 42%,#0000 97%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle var(--n) at 0 42%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 42%,#0000 97%,#000) right/51% 100% no-repeat}
+  .sheet{grid-template-columns:minmax(0,1fr);grid-template-rows:42% 58%;aspect-ratio:.90}
+  .sheet::after{left:24px;right:24px;top:42%;bottom:auto;border-left:0;border-top:2px dashed #c79a4e88}
+  .art{padding:22px 22px 12px}.art svg{max-width:138px}.text{padding:16px 26px 26px;text-align:center;justify-items:center}
 }
 </style>
 <main id="card">
-  <div class="stage"><section class="voucher" aria-label="Your prize">
+  <div class="stage"><section class="voucher" aria-label="Your prize"><div class="rim"></div><div class="sheet">
     <div class="art" id="art"></div>
     <div class="text"><p class="kind">Gift voucher</p><h1 id="prize"></h1><p class="for" id="line"></p></div>
     <div class="sheen"></div>
-  </section></div>
+  </div></section></div>
   <p class="note">Happy Holidays, kindred spirit! I don't know how 2026 has treated you, and I don't want to casually wish that all your dreams come true in <span style="white-space:nowrap">2027—that</span> kind of blessing comes too easily. Instead, I hope next year brings you people you long to see, works worth waiting for, and quiet nights where you can fall asleep in peace. May your sweetest dreams come true!</p>
 </main>
-<nav class="tools"><a href="index.html#tree">Back to the tree</a><button id="music" aria-pressed="true">Music</button></nav>
+<a class="back" href="index.html#tree">Back to the tree</a>
+<button id="music" aria-pressed="true" aria-label="Music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/><path class="slash" d="M3 3l18 18"/></svg></button>
+<div class="flood"></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script src="music.js"></script>
@@ -121,7 +138,7 @@ async function start() {
   const inner = new T.PointLight(0xffb45e, 0, 9, 1.6); inner.position.set(0, .5, 0); scene.add(inner);
 
   // ------------------------------------------------------------ the box: four walls hinged at the floor, a lid, and a ribbon
-  const TONES = { ivory: 0xe2d7c4, emerald: 0x0a4638 }, tone = TONES[location.hash.slice(1)] ?? TONES.ivory;
+  const TONES = { ivory: 0xe2d7c4, emerald: 0x0a4638, red: 0x740009 }, tone = TONES[location.hash.slice(1)] ?? TONES.ivory;
   const paper = new T.MeshPhysicalMaterial({ color: tone, roughness: .42, clearcoat: .6, clearcoatRoughness: .2 }), lining = new T.MeshPhysicalMaterial({ color: 0xf3e2bd, roughness: .55, emissive: 0xffb45a, emissiveIntensity: 0 });
   const gold = new T.MeshPhysicalMaterial({ color: new T.Color(1, .72, .38), metalness: .9, roughness: .33, side: T.DoubleSide, envMapIntensity: 1.7, emissive: new T.Color(.13, .066, .020) });
   const W = 1.7, H = 1.35, TH = .05, box = new T.Group(); scene.add(box);
@@ -153,7 +170,7 @@ async function start() {
 
   // light pouring out of the box
   const shaft = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { k: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;vec4 c=modelViewMatrix*vec4(0.,position.y+.5,0.,1.);c.x+=position.x*7.;gl_Position=projectionMatrix*c;}',
-    fragmentShader: 'uniform float k,t;varying vec2 v;void main(){float y=v.y,x=(v.x-.5)*7.,w=.62+y*2.3;float b=exp(-pow(abs(x)/w,2.4)*2.2);float r=.72+.28*sin(x/w*9.+t*.5)*sin(x/w*17.-t*.33);gl_FragColor=vec4(vec3(1.,.70,.36)*b*r*pow(1.-y,2.2)*k*.55,1.);}' })); shaft.scale.y = 6; shaft.position.y = .1; shaft.frustumCulled = false; shaft.renderOrder = 3; scene.add(shaft);
+    fragmentShader: 'uniform float k,t;varying vec2 v;void main(){float y=clamp(v.y,0.,1.),x=(v.x-.5)*7.,w=.62+y*2.3;float b=exp(-pow(abs(x)/w,2.4)*2.2);float r=.72+.28*sin(x/w*9.+t*.5)*sin(x/w*17.-t*.33);gl_FragColor=vec4(vec3(1.,.70,.36)*b*r*pow(1.-y,2.2)*k*.55,1.);}' })); shaft.scale.y = 6; shaft.position.y = .1; shaft.frustumCulled = false; shaft.renderOrder = 3; scene.add(shaft);
 
   // glitter: a fountain when the box opens, plus slow snow around it
   const U = { t: { value: 0 }, px: { value: 900 }, t0: { value: D.lid[0] + .35 }, dim: { value: 1 } };
@@ -185,7 +202,7 @@ async function start() {
     walls.forEach((h, i) => { const q = clamp((fall * 1.5 - i * .12)), b = q < 1 ? q * q * (2.7 * q - 1.7) * .55 + q * q * .45 : 1; h.rotation.x = b * Math.PI * .5 * .985; });
     const L = sm(seg(t, D.lid[0] + .1, D.lid[0] + 1.4)), hush = 1 - after * .62; lining.emissiveIntensity = L * 1.5 * hush; inner.intensity = L * 26 * hush; inner.position.y = .45 + L * .5; shaft.material.uniforms.k.value = L * hush * (1 + .08 * Math.sin(t * 3)); shaft.material.uniforms.t.value = t; floor.material.uniforms.k.value = L * hush; U.dim.value = 1 - after * .68;
     // the camera settles low, so the light rises from below the voucher
-    const d = mix(8.6, 9.6, after) * portrait, high = d * Math.tan(cam.fov * Math.PI / 360) * 1.06; eye.set(Math.sin(t * .05) * .3, mix(3.1, high + d * .1, after), d); look.set(0, mix(.95, high, after), 0); cam.position.copy(eye); cam.lookAt(look); comp.render(dt);
+    const d = mix(8.6, 9.6, after) * portrait, high = d * Math.tan(cam.fov * Math.PI / 360) * 1.20; eye.set(Math.sin(t * .05) * .3, mix(3.1, high + d * .1, after), d); look.set(0, mix(.95, high, after), 0); cam.position.copy(eye); cam.lookAt(look); comp.render(dt);
   }
   let last = 0; const loop = n => { if (held) return; requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(0, (n - last) / 1000)); last = n; frame(dt); };
   window.gift = { step(dt) { held = true; frame(dt); }, get t() { return t; } }; frame(0);
